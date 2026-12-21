@@ -1,0 +1,36 @@
+name: Import data
+
+# Runs the Python importers against the Supabase database. Needs a
+# DATABASE_URL repository secret (Settings > Secrets and variables > Actions).
+# Running daily also keeps the free Supabase project from pausing after a
+# week without activity.
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # daily, 09:17 UTC
+  workflow_dispatch:
+
+jobs:
+  legislators:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Check for database secret
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::DATABASE_URL secret is not set; skipping import."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.skip != 'true'
+      - uses: actions/setup-python@v7
+        if: steps.check.outputs.skip != 'true'
+        with:
+          python-version: "3.13"
+      - if: steps.check.outputs.skip != 'true'
+        run: pip install -r pipeline/requirements.txt
+      - if: steps.check.outputs.skip != 'true'
+        working-directory: pipeline
+        run: python -m rep_tracker_pipeline legislators
